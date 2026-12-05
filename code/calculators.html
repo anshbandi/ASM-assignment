@@ -1,0 +1,41 @@
+<h2 id="try">Try the models</h2>
+<p>Both calculators use the fitted values from the scripts and illustrate the method.</p>
+<h3>Topic 1: forecast for the next eight quarters</h3>
+<div class="calc"><label>Quarter<select id="fq"></select></label></div>
+<output id="fout" aria-live="polite"></output>
+<h3>Topic 2: probability that a client subscribes</h3>
+<form class="calc" id="lf"></form>
+<output id="lout" aria-live="polite"></output>
+<p><small>Based on 2008 to 2010 data. The limitation in section 2.6 shows the model did not predict later contacts well, so it should not be used for real decisions.</small></p>
+<script>
+const M1 = __M1__, M2 = __M2__;
+const fq = document.getElementById("fq");
+Object.keys(M1).forEach(k => fq.add(new Option(k.replace("Q", " Q"), k)));
+const n = v => v.toLocaleString("en-US", {maximumFractionDigits: 1, minimumFractionDigits: 1});
+function forecast() {
+  const [trend, si, f] = M1[fq.value];
+  document.getElementById("fout").textContent = "A$" + n(f) + " million (trend " + n(trend) + " x seasonal index " + si.toFixed(4) + ")";
+}
+fq.onchange = forecast; forecast();
+const lf = document.getElementById("lf");
+const labels = {euribor3m: "Euribor 3-month rate (%)", cons_price_idx: "Consumer price index", cons_conf_idx: "Consumer confidence index",
+  campaign: "Calls in this campaign", senior: "Aged 60 or over", cellular: "Contacted on mobile", prev_success: "Previous campaign succeeded", prev_failure: "Previous campaign failed"};
+const yesNo = ["senior", "cellular", "prev_success", "prev_failure"];
+for (const k of Object.keys(labels)) {
+  const lab = document.createElement("label"); lab.textContent = labels[k]; let el;
+  if (yesNo.includes(k)) { el = document.createElement("select"); el.add(new Option("No", 0)); el.add(new Option("Yes", 1)); }
+  else { el = document.createElement("input"); el.type = "number"; el.step = "any"; [el.min, el.max] = M2.range[k]; }
+  el.name = k; el.value = M2.start[k]; lab.appendChild(el); lf.appendChild(lab);
+}
+function predict() {
+  const out = document.getElementById("lout"); let z = M2.coef.Intercept;
+  if (lf.elements.prev_success.value === "1" && lf.elements.prev_failure.value === "1") { out.textContent = "A previous campaign cannot both succeed and fail."; return; }
+  for (const el of lf.elements) {
+    const r = M2.range[el.name];
+    if (!yesNo.includes(el.name) && (el.value === "" || +el.value < r[0] || +el.value > r[1])) { out.textContent = labels[el.name] + " must be between " + r[0] + " and " + r[1]; return; }
+    z += M2.coef[el.name] * +el.value;
+  }
+  out.textContent = "Predicted probability: " + (100 / (1 + Math.exp(-z))).toFixed(1) + "%";
+}
+lf.oninput = predict; lf.onsubmit = e => e.preventDefault(); predict();
+</script>
